@@ -1,4 +1,8 @@
 # SPI Protocol Overview
+- Version 1.0 has the following features:
+  - Each packet can be consist of ReadWrite, Address, Data
+  - Configurable Address and Data Width
+  - Generated SCLK with configurable clock divider
 
 ## Block Diagram
 <div align="center">
