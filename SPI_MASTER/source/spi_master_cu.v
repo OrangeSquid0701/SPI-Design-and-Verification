@@ -21,17 +21,18 @@ module spi_master_cu (
     input clk,
     input rst_n,
     input start,
-    input rw, // READ = 0, WRITE = 1
     output reg ready,
    
     // From Datapath
+    input rw_state,
     input addr_MSBbit,
     input data_MSBbit,
-    input sclk_cnt_done,
-    input addr_bit_cnt_done,
-    input data_bit_cnt_done,
+    input align_done,
+    input addr_done,
+    input data_done,
     
     // To Datapath Unit
+    output reg rw_load_en,
     output reg addr_load_en,
     output reg addr_shift_en,
     output reg data_load_en,
@@ -40,11 +41,12 @@ module spi_master_cu (
     // SPI Interface
     output reg sclk_enable,
     output reg CSB,
-    output reg MOSI
+    output reg MOSI,
+    input MISO
     );
     
-    parameter IDLE = 2'b00, RW = 2'b01, ADDR = 2'b10, DATA = 2'b11;
-    reg [1:0] PS, NS;
+    parameter IDLE = 3'b000, START = 3'b001, RW = 3'b010, ADDR = 3'b011, DATA = 3'b100;
+    reg [2:0] PS, NS;
     
     // state registers
     always@(posedge clk, negedge rst_n)
@@ -58,19 +60,22 @@ module spi_master_cu (
         case(PS)
             IDLE:
                 if(start)
-                    NS = RW;
+                    NS = START;
                 else
                     NS = IDLE;
+                    
+            START:
+                NS = RW;
             
             RW:
-                if(sclk_cnt_done)
+                if(align_done)
                     NS = ADDR;
                 else
                     NS = RW;
         
             ADDR: 
-                if(addr_bit_cnt_done) begin
-                    if(rw)
+                if(addr_done) begin
+                    if(rw_state)
                         NS = DATA;
                     else
                         NS = IDLE;
@@ -79,7 +84,7 @@ module spi_master_cu (
                     NS = ADDR;
             
             DATA:
-                if(data_bit_cnt_done)
+                if(data_done)
                     NS = IDLE;
                 else
                     NS = DATA;
@@ -95,8 +100,22 @@ module spi_master_cu (
                 MOSI = 0;
                 
                 ready = 1;
+                rw_load_en = 0;
                 data_load_en = 0;
                 addr_load_en = 0;
+                data_shift_en = 0;
+                addr_shift_en = 0;
+            end
+            
+            START: begin
+                sclk_enable = 0;
+                CSB = 1;
+                MOSI = 0;
+                    
+                ready = 1;
+                rw_load_en = 1;
+                data_load_en = 1;
+                addr_load_en = 1;
                 data_shift_en = 0;
                 addr_shift_en = 0;
             end
@@ -104,14 +123,15 @@ module spi_master_cu (
             RW: begin
                 sclk_enable = 1;
                 CSB = 0;
-                if(rw)
+                if(rw_state)
                     MOSI = 1;
                 else
                     MOSI = 0;
                     
                 ready = 0;
-                data_load_en = 1;
-                addr_load_en = 1;
+                rw_load_en = 0;
+                data_load_en = 0;
+                addr_load_en = 0;
                 data_shift_en = 0;
                 addr_shift_en = 0;
             end
@@ -122,6 +142,7 @@ module spi_master_cu (
                 MOSI = addr_MSBbit; // push MSB first
                 
                 ready = 0;
+                rw_load_en = 0;
                 data_load_en = 0;
                 addr_load_en = 0;
                 data_shift_en = 0;
@@ -134,6 +155,7 @@ module spi_master_cu (
                 MOSI = data_MSBbit; // push MSB first
                     
                 ready = 0;
+                rw_load_en = 0;
                 data_load_en = 0;
                 addr_load_en = 0;
                 data_shift_en = 1;

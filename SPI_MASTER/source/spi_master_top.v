@@ -18,9 +18,10 @@
 
 
 module spi_master_top #(
+    // must be power of 2
     parameter ADDR_WIDTH = 8,
     parameter DATA_WIDTH = 8,
-    parameter CLK_DIV = 2 // must be power of 2
+    parameter CLK_DIV = 2
 ) (
     input clk, rst_n,
     input start,
@@ -41,9 +42,11 @@ module spi_master_top #(
     
     wire addr_load_en, addr_shift_en;
     wire data_load_en, data_shift_en;
+    wire rw_load_en;
     wire addr_MSBbit, data_MSBbit;
-    wire addr_bit_cnt_done, data_bit_cnt_done;
-    wire sclk_cnt_done;
+    wire addr_done, data_done;
+    wire align_done;
+    wire rw_state;
     
     
     spi_clk_generator #(
@@ -59,23 +62,28 @@ module spi_master_top #(
         .clk(clk),
         .rst_n(rst_n),
         .start(start),
-        .rw(rw),
         .ready(ready),
         
+        // From Datapath Unit
         .addr_MSBbit(addr_MSBbit),
         .data_MSBbit(data_MSBbit),
-        .sclk_cnt_done(sclk_cnt_done),
-        .addr_bit_cnt_done(addr_bit_cnt_done),
-        .data_bit_cnt_done(data_bit_cnt_done),
+        .align_done(align_done),
+        .addr_done(addr_done),
+        .data_done(data_done),
+        .rw_state(rw_state),
         
+        // To Datapath Unit
         .addr_shift_en(addr_shift_en),
         .addr_load_en(addr_load_en),
         .data_load_en(data_load_en),
         .data_shift_en(data_shift_en),
+        .rw_load_en(rw_load_en),
         
+        // SPI Interface
         .sclk_enable(sclk_enable),
         .CSB(CSB),
-        .MOSI(MOSI)
+        .MOSI(MOSI),
+        .MISO(MISO)
     );
     
     spi_master_du #(
@@ -85,24 +93,27 @@ module spi_master_top #(
     ) du (
         .clk(clk),
         .rst_n(rst_n),
+        .rw(rw),
         .tx_data(tx_data),
         .rx_data(rx_data),
         .addr(addr),
         
         .sclk_enable(sclk_enable),
         
+        // From Control Unit
         .addr_shift_en(addr_shift_en),
         .addr_load_en(addr_load_en),
         .data_load_en(data_load_en),
         .data_shift_en(data_shift_en),
+        .rw_load_en(rw_load_en),
         
+        // To Control Unit
         .addr_MSBbit(addr_MSBbit),
         .data_MSBbit(data_MSBbit),
-        .sclk_cnt_done(sclk_cnt_done),
-        .addr_bit_cnt_done(addr_bit_cnt_done),
-        .data_bit_cnt_done(data_bit_cnt_done),
-        
-        .MISO(MISO)
+        .align_done(align_done),
+        .addr_done(addr_done),
+        .data_done(data_done),
+        .rw_state(rw_state)
     );
     
 endmodule
